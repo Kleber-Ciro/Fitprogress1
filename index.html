@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FitProgress Elite</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+        .glass { background: rgba(255, 255, 255, 0.8); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.3); }
+        .tab-content { display: none; }
+        .active-tab { display: block; animation: fadeIn 0.3s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .menu-active { color: #2563eb !important; border-top: 3px solid #2563eb; }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen pb-24">
+
+    <section id="setupSection" class="hidden fixed inset-0 z-50 bg-white p-6 overflow-y-auto">
+        <div class="max-w-md mx-auto py-10">
+            <h2 class="text-3xl font-bold text-slate-800 mb-2 text-center">Configurar Perfil</h2>
+            <div class="space-y-4 mt-8">
+                <input type="text" id="name" placeholder="Seu Nome" class="w-full bg-slate-50 rounded-2xl p-4 outline-none focus:ring-2 focus:ring-blue-500">
+                <select id="gender" class="w-full bg-slate-50 rounded-2xl p-4 outline-none">
+                    <option value="masculino">Masculino</option>
+                    <option value="feminino">Feminino</option>
+                </select>
+                <div class="grid grid-cols-2 gap-4">
+                    <input type="number" id="age" placeholder="Idade" class="bg-slate-50 rounded-2xl p-4 outline-none">
+                    <input type="number" id="height" placeholder="Altura (cm)" class="bg-slate-50 rounded-2xl p-4 outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <input type="number" step="0.1" id="initialWeight" placeholder="Peso Atual (kg)" class="bg-slate-50 rounded-2xl p-4 outline-none">
+                    <input type="number" step="0.1" id="targetWeight" placeholder="Peso Meta (kg)" class="bg-slate-50 rounded-2xl p-4 outline-none">
+                </div>
+                <input type="number" id="containerSize" placeholder="Tamanho do copo/garrafa (ml)" class="w-full bg-slate-50 rounded-2xl p-4 outline-none">
+                <button onclick="saveProfile()" class="w-full bg-blue-600 text-white font-bold py-4 rounded-3xl shadow-lg">Começar Agora</button>
+            </div>
+        </div>
+    </section>
+
+    <header class="p-6 pb-2">
+        <div class="flex justify-between items-center mb-6">
+            <div>
+                <p class="text-slate-400 text-xs font-bold uppercase tracking-widest">Painel de Saúde</p>
+                <h1 id="userNameDisplay" class="text-2xl font-bold text-slate-800 italic">Olá!</h1>
+            </div>
+            <div class="w-12 h-12 bg-blue-600 rounded-2xl flex items-center justify-center text-white shadow-lg"><i class="fas fa-user-circle text-2xl"></i></div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+            <div class="glass p-4 rounded-3xl shadow-sm border-l-4 border-blue-500">
+                <p class="text-[10px] text-slate-400 font-bold uppercase">IMC Atual</p>
+                <h3 id="imcValue" class="text-xl font-bold">--</h3>
+            </div>
+            <div class="glass p-4 rounded-3xl shadow-sm border-l-4 border-green-500">
+                <p class="text-[10px] text-slate-400 font-bold uppercase">Falta p/ Meta</p>
+                <h3 id="weightToTarget" class="text-xl font-bold">--</h3>
+            </div>
+        </div>
+    </header>
+
+    <main class="px-6 mt-4">
+        
+        <div id="tabHome" class="tab-content active-tab space-y-4">
+            <h2 class="text-sm font-bold text-slate-500 uppercase tracking-widest">Resumo do Dia</h2>
+            <div class="grid grid-cols-2 gap-4">
+                <button onclick="switchTab('tabWeight')" class="bg-white p-6 rounded-[2rem] shadow-sm flex flex-col items-center gap-2">
+                    <div class="w-10 h-10 bg-green-100 text-green-600 rounded-xl flex items-center justify-center"><i class="fas fa-weight"></i></div>
+                    <span class="text-[10px] font-bold text-slate-600">PESO</span>
+                </button>
+                <button onclick="switchTab('tabWater')" class="bg-white p-6 rounded-[2rem] shadow-sm flex flex-col items-center gap-2">
+                    <div class="w-10 h-10 bg-blue-100 text-blue-600 rounded-xl flex items-center justify-center"><i class="fas fa-tint"></i></div>
+                    <span class="text-[10px] font-bold text-slate-600">ÁGUA</span>
+                </button>
+            </div>
+            <div class="bg-blue-600 p-6 rounded-[2rem] text-white shadow-xl">
+                <p class="text-blue-100 text-xs font-medium uppercase mb-1">Hidratação Hoje</p>
+                <h4 id="waterGoal" class="text-2xl font-bold mb-3">--</h4>
+                <div class="bg-blue-500 rounded-full h-2 mb-2">
+                    <div id="waterBar" class="bg-white h-full rounded-full water-progress" style="width: 0%"></div>
+                </div>
+                <div class="flex justify-between text-[10px] font-bold">
+                    <span id="currentWaterText">0 ml</span>
+                    <span id="waterGoalText">-- ml</span>
+                </div>
+            </div>
+        </div>
+
+        <div id="tabWeight" class="tab-content space-y-4">
+            <div class="bg-white p-6 rounded-[2rem] shadow-sm">
+                <h3 class="text-lg font-bold mb-4">Nova Pesagem</h3>
+                <div class="flex gap-2">
+                    <input type="number" step="0.1" id="newWeight" class="flex-1 bg-slate-100 border-0 rounded-2xl p-4 outline-none" placeholder="Ex: 85.5">
+                    <button onclick="addWeightRecord()" class="bg-green-500 text-white px-6 rounded-2xl font-bold">Salvar</button>
+                </div>
+            </div>
+            <div class="bg-white p-6 rounded-[2rem] shadow-sm h-64">
+                <p class="text-[10px] font-bold text-slate-400 uppercase mb-4">Gráfico de Progresso</p>
+                <canvas id="weightChart"></canvas>
+            </div>
+        </div>
+
+        <div id="tabHistory" class="tab-content space-y-4">
+            <div class="bg-white p-6 rounded-[2rem] shadow-sm">
+                <h3 class="text-lg font-bold mb-4 text-blue-600">Histórico de Pesagens</h3>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left">
+                        <thead class="text-[10px] uppercase text-slate-300 border-b">
+                            <tr>
+                                <th class="py-2">Data</th>
+                                <th class="py-2 text-right">Peso</th>
+                                <th class="py-2 text-right">Diferença</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historyBody" class="text-sm font-medium text-slate-700">
+                            </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div id="tabWater" class="tab-content space-y-4 text-center">
+            <div class="bg-white p-8 rounded-[2rem] shadow-sm">
+                <div class="text-center mb-8">
+                    <span id="currentWaterMain" class="text-5xl font-black text-blue-600">0</span>
+                    <p class="text-slate-400 text-xs font-bold uppercase mt-2">ml consumidos</p>
+                </div>
+                <button onclick="addWater()" class="w-full bg-blue-600 text-white py-5 rounded-[2rem] shadow-xl font-bold">
+                    Registrar +<span id="btnContainerSize"></span>ml
+                </button>
+                <button onclick="resetWater()" class="mt-8 text-slate-300 text-[10px] uppercase font-bold tracking-widest">Zerar dia</button>
+            </div>
+        </div>
+    </main>
+
+    <nav class="fixed bottom-0 left-0 right-0 glass px-6 py-4 flex justify-between items-center rounded-t-[2.5rem] shadow-2xl z-40">
+        <button onclick="switchTab('tabHome')" id="navHome" class="flex flex-col items-center gap-1 text-slate-300 menu-active"><i class="fas fa-th-large text-xl"></i><span class="text-[10px] font-bold">Home</span></button>
+        <button onclick="switchTab('tabWeight')" id="navWeight" class="flex flex-col items-center gap-1 text-slate-300"><i class="fas fa-weight text-xl"></i><span class="text-[10px] font-bold">Peso</span></button>
+        <button onclick="switchTab('tabHistory')" id="navHistory" class="flex flex-col items-center gap-1 text-slate-300"><i class="fas fa-history text-xl"></i><span class="text-[10px] font-bold">Histórico</span></button>
+        <button onclick="switchTab('tabWater')" id="navWater" class="flex flex-col items-center gap-1 text-slate-300"><i class="fas fa-tint text-xl"></i><span class="text-[10px] font-bold">Água</span></button>
+    </nav>
+
+    <script>
+        let profile = JSON.parse(localStorage.getItem('fitEliteV3')) || null;
+        let dailyWater = parseInt(localStorage.getItem('waterV3')) || 0;
+        let chart = null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            if (!profile) document.getElementById('setupSection').classList.remove('hidden');
+            else updateAllUI();
+        });
+
+        function saveProfile() {
+            const initialWeight = parseFloat(document.getElementById('initialWeight').value);
+            const data = {
+                name: document.getElementById('name').value,
+                gender: document.getElementById('gender').value,
+                age: parseInt(document.getElementById('age').value),
+                height: parseInt(document.getElementById('height').value),
+                initialWeight: initialWeight,
+                targetWeight: parseFloat(document.getElementById('targetWeight').value),
+                containerSize: parseInt(document.getElementById('containerSize').value) || 300,
+                history: [{
+                    date: new Date().toLocaleDateString('pt-BR'),
+                    timestamp: new Date().getTime(),
+                    weight: initialWeight
+                }]
+            };
+            if (!data.name || isNaN(initialWeight)) return alert("Preencha os dados corretamente!");
+            localStorage.setItem('fitEliteV3', JSON.stringify(data));
+            profile = data;
+            location.reload();
+        }
+
+        function updateAllUI() {
+            const currentWeight = profile.history[profile.history.length - 1].weight;
+            
+            // Header Stats
+            document.getElementById('userNameDisplay').innerText = `Olá, ${profile.name}!`;
+            const h = profile.height / 100;
+            document.getElementById('imcValue').innerText = (currentWeight / (h*h)).toFixed(1);
+            document.getElementById('weightToTarget').innerText = Math.max(0, currentWeight - profile.targetWeight).toFixed(1) + " kg";
+            
+            // Água
+            const waterGoal = Math.round(currentWeight * 35);
+            document.getElementById('waterGoal').innerText = (waterGoal/1000).toFixed(1) + " Litros";
+            document.getElementById('waterGoalText').innerText = waterGoal + " ml";
+            document.getElementById('btnContainerSize').innerText = profile.containerSize;
+            updateWaterProgress();
+
+            // Render History & Chart
+            renderHistoryTable();
+            if (chart) updateChart();
+            else initChart();
+        }
+
+        function addWeightRecord() {
+            const weightInput = document.getElementById('newWeight');
+            const weight = parseFloat(weightInput.value);
+            if (isNaN(weight)) return alert("Digite um peso válido");
+
+            const today = new Date().toLocaleDateString('pt-BR');
+            
+            // Se já houver peso hoje, ele substitui, senão adiciona novo
+            const lastRecord = profile.history[profile.history.length - 1];
+            if (lastRecord.date === today) {
+                lastRecord.weight = weight;
+            } else {
+                profile.history.push({
+                    date: today,
+                    timestamp: new Date().getTime(),
+                    weight: weight
+                });
+            }
+
+            localStorage.setItem('fitEliteV3', JSON.stringify(profile));
+            weightInput.value = '';
+            updateAllUI();
+            alert("Peso registrado para hoje: " + today);
+        }
+
+        function renderHistoryTable() {
+            const body = document.getElementById('historyBody');
+            body.innerHTML = '';
+            
+            // Ordena para mostrar os mais recentes primeiro
+            const sortedHistory = [...profile.history].reverse();
+            
+            sortedHistory.forEach((record, index) => {
+                const tr = document.createElement('tr');
+                tr.className = "border-b border-slate-50";
+                
+                // Cálculo de diferença
+                let diffText = "--";
+                const originalIndex = profile.history.length - 1 - index;
+                if (originalIndex > 0) {
+                    const diff = (record.weight - profile.history[originalIndex - 1].weight).toFixed(1);
+                    if (diff < 0) diffText = `<span class="text-green-500 font-bold">${diff} kg</span>`;
+                    else if (diff > 0) diffText = `<span class="text-red-400 font-bold">+${diff} kg</span>`;
+                    else diffText = `<span class="text-slate-300">0.0 kg</span>`;
+                }
+
+                tr.innerHTML = `
+                    <td class="py-4 text-xs font-semibold">${record.date}</td>
+                    <td class="py-4 text-right font-bold">${record.weight.toFixed(1)} kg</td>
+                    <td class="py-4 text-right text-[10px]">${diffText}</td>
+                `;
+                body.appendChild(tr);
+            });
+        }
+
+        function initChart() {
+            const ctx = document.getElementById('weightChart');
+            if (!ctx) return;
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: profile.history.map(h => h.date),
+                    datasets: [{
+                        data: profile.history.map(h => h.weight),
+                        borderColor: '#2563eb',
+                        borderWidth: 3,
+                        pointBackgroundColor: '#fff',
+                        pointBorderColor: '#2563eb',
+                        pointRadius: 4,
+                        tension: 0.3,
+                        fill: false
+                    }]
+                },
+                options: { 
+                    responsive: true, 
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { ticks: { font: { size: 10 } } }, x: { ticks: { font: { size: 9 } } } }
+                }
+            });
+        }
+
+        function updateChart() {
+            chart.data.labels = profile.history.map(h => h.date);
+            chart.data.datasets[0].data = profile.history.map(h => h.weight);
+            chart.update();
+        }
+
+        function addWater() {
+            dailyWater += profile.containerSize;
+            localStorage.setItem('waterV3', dailyWater);
+            updateWaterProgress();
+        }
+
+        function updateWaterProgress() {
+            const currentWeight = profile.history[profile.history.length - 1].weight;
+            const goal = currentWeight * 35;
+            const pct = Math.min(100, (dailyWater / goal) * 100);
+            document.getElementById('waterBar').style.width = pct + "%";
+            document.getElementById('currentWaterText').innerText = dailyWater + " ml";
+            document.getElementById('currentWaterMain').innerText = dailyWater;
+        }
+
+        function resetWater() {
+            dailyWater = 0;
+            localStorage.setItem('waterV3', 0);
+            updateWaterProgress();
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active-tab'));
+            document.getElementById(tabId).classList.add('active-tab');
+            document.querySelectorAll('nav button').forEach(b => b.classList.remove('menu-active'));
+            document.getElementById('nav' + tabId.replace('tab', '')).classList.add('menu-active');
+            if(tabId === 'tabWeight' && chart) chart.update();
+        }
+
+        function resetData() {
+            if(confirm("Apagar tudo?")) { localStorage.clear(); location.reload(); }
+        }
+    </script>
+</body>
+</html>
